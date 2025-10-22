@@ -1,0 +1,72 @@
+#jinja2: trim_blocks:False
+{%- for item in interfaces %}
+{# WHEN STATE IS PRESENT, NO NEED TO ADD IF INTERFACE IS ALREADY CONFIGURED #}
+{% if item.state == 'present' and item.interface not in CUR_INTERFACE.stdout[0] %}
+interfaces {
+    {{ item.interface }} {
+            vlan-id {{ item.interface.split(".")[1] }};
+            description "{{ item.description }}";
+    {%- if item.ipv4 is defined %} 
+            family inet {
+    {%- if item.mtu is defined %}
+                mtu 1500;
+    {%- endif %}  
+    {%- if item.vrrp_ipv4 is defined  %}
+                address {{ item.ipv4 }} {
+                    vrrp-group 1 {
+                        virtual-address {{ item.vrrp_ipv4 }};
+    {%- if item.vrrp_ipv4_priority is defined %}
+                        priority {{ item.vrrp_ipv4_priority }};
+    {%- endif %}
+                        preempt;
+                        accept-data;
+                    } 
+               }
+    {%- else  %} 
+                address {{ item.ipv4 }};
+    {%- endif %} 
+            }
+    {%- endif %} 
+    {%- if item.ipv6 is defined %}
+            family inet6 {
+    {%- if item.mtu is defined %}
+                mtu 1500;
+    {%- endif %}  
+    {%- if item.vrrp_ipv6 is defined  %}
+                address {{ item.ipv6 }} {
+                    vrrp-group 1 {
+                        virtual-inet6-address {{ item.vrrp_ipv6 }};
+    {%- if item.vrrp_ipv6_priority is defined %}
+                        priority {{ item.vrrp_ipv6_priority }};
+    {%- endif %}
+                        preempt;
+                        accept-data;
+                    } 
+               }
+    {%- else  %}  
+                address {{ item.ipv6 }};
+    {%- endif %}
+            }      
+    {%- endif %} 
+      }
+}
+{# WHEN STATE IS ABSENT, NEED TO ONLY REMOVE INTERFACES ALREADY CONFIGURED #}
+{% elif item.state == 'absent' and item.interface in CUR_INTERFACE.stdout[0] %}
+interfaces {
+    delete: {{ item.interface }};
+}
+{% endif %}
+{%- endfor %}
+{%- for item in interfaces %}
+{# WHEN STATE IS PRESENT, NO NEED TO ADD IF INTERFACE IS ALREADY CONFIGURED #}
+{% if item.state == 'present' and item.interface not in CUR_INTERFACE.stdout[0] %}
+routing-instances {{ item.vrf }}  {   
+    interface {{ item.interface }};
+}     
+{# WHEN STATE IS ABSENT, NEED TO ONLY REMOVE INTERFACES ALREADY CONFIGURED #}
+{% elif item.state == 'absent' and 'set routing-instances '+item.vrf+' interface '+item.interface in VRF_INTERFACE.stdout[0] %}
+routing-instances {{ item.vrf }}  {   
+    delete: interface {{ item.interface }};
+}
+{% endif %}
+{%- endfor %}

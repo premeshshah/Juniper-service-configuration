@@ -1,0 +1,58 @@
+---
+- name: "BLOCK >> Perform variable post-checking on VRF"
+  block:
+
+   # Print the output of the current configurations for debugging, but it will be
+   # ugly and hard to read. This CUR_CONFIG variable is never used
+   # outside of this task file.
+    - name: "DEBUG >> Print current Config in Set format"
+      debug:
+        msg: "{{ NEW_CONFIG.stdout[0] }}"
+        verbosity: 1
+
+   # Print the routes summary detail to stdout in raw format for troubleshooting
+    - name: "DEBUG >> Print Show route summary detail"
+      debug:
+        msg: "{{ ROUTE_SUMMARY_TERSE.stdout[0] }}"
+        verbosity: 1
+   # Print the policy detail to stdout in raw format for troubleshooting
+    - name: "DEBUG >> Print Show policy detail"
+      debug:
+        msg: "{{ POLICY_TERSE.stdout[0] }}"
+        verbosity: 1
+
+
+    # Entries for VRF that are supposed to be present, per the state selector,
+    # must be present at this point. If they are not, the task fails.
+    # the verification is checking the rvrf name in show route summary.
+    - name: "SYS >> Verify VRF present entries are present"
+      assert:
+        that:
+          - "item.name in ROUTE_SUMMARY_TERSE.stdout[0]"
+        quiet: true
+        msg: |-
+          VRF {{ item.name }} not found when state was 'present'
+      when: "item.state == 'present' and item.name is defined"
+      loop: "{{ vrfs }}"
+      loop_control:
+        label: >-
+          Present? {{ item.name }}:
+
+    # Entries for Policies that are supposed to be present, per the state selector,
+    # must be present at this point. If they are not, the task fails.
+    # the verification is checking the policy name in show policy.
+    - name: "SYS >> Verify VRF present entries are present"
+      assert:
+        that:
+          - "item.name in POLICY_TERSE.stdout[0]"
+        quiet: true
+        msg: |-
+          Policy {{ item.name }} not found when state was 'present'
+      when: "item.state == 'present' and item.name is defined"
+      loop: "{{ policies }}"
+      loop_control:
+        label: >-
+          Present? {{ item.name }}:
+
+
+  delegate_to: "localhost"

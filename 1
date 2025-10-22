@@ -1,0 +1,132 @@
+interfaces:
+  - interface: "ae50.1000"
+    state: "present"
+    description: "np-nbi-mano"
+    ipv4: 10.59.136.5/27
+    vrrp_ipv4: 10.59.136.1
+    vrrp_ipv4_priority: 110
+    vrf: Gi
+  - interface: 'ae50.1001'
+    state: "present"
+    description: "mgt-vpod atlas nbi"
+    ipv4: 10.59.16.27/29
+    ipv6: fd88:6e00:b100:1002::6/64
+    vrrp_ipv6: fd88:6e00:b100:1002::1
+    vrrp_ipv6_priority: 110
+    vrf: sig
+  - interface: 'ae50.1412'
+    state: "absent"
+    description: "dsdsmgt-vpod atlas nbi"
+    ipv4: 100.59.16.27/29
+    vrf: VRF-INTERNET-NN
+  - interface: 'ae50.1002'
+    state: "present"
+    description: "mgt-vpod atlas nbi"
+    ipv6: fd88:6e00:b100:1001::6/64
+    vrf: sig
+
+vrfs:
+  - name: "Ga_test"
+    state: "present"
+    vrf_import:
+      - name: "Import-Gy-Routes-from-L3VPN"
+    vrf_export:
+      - name: "Export-Gy-Routes-to-L3VPN"
+    vrf_lo0: "lo0.1"
+    vrf_lo0_ip: "1.1.1.1/32"
+    ASN: "18291"
+    ASN_independent_domain: "no-attrset"
+
+
+
+policies:
+  - name: "Import-Gy-Routes-from-L3VPN"
+    state: "present"
+    terms:
+      - name: "bgp-1"
+        from_protocols:
+          - "bgp"
+        from_community:
+          - "From-DCIN-target"
+        then_local_pref:
+          - 300
+        then_action:
+          - "accept"
+      - name: "DCIN"
+        from_protocols:
+          - "bgp"
+        from_community:
+          - "From-DCIN-target"
+        from_prefix_list_filter: 
+          - "IMPORT_DCIN_To_Ga" 
+        then_action:
+          - "accept"
+      - name: "Reject"
+        then_action:
+          - "reject"
+  - name: "Export-Gy-Routes-to-L3VPN"
+    state: "present"
+    terms:
+      - name: "DCIN"
+        from_protocols:
+          - "direct"
+          - "ospf"
+          - "static"
+        from_prefix_list_filter:
+          - "EXPORT_Ga_To_DCIN" 
+        then_community:
+          - "To-DCIN-target"
+          - "VRFTARGET-Gy-Routes"
+        then_action:
+          - "accept"
+      - name: "Reject"
+        then_action:
+          - "reject" 
+
+
+communities:
+  - name: "From-DCIN-target"
+    state: "present"
+    members: "target:18291:5755"
+  - name: "To-DCIN-target"
+    state: "present"
+    members: "target:18291:5756"
+  - name: "VRFTARGET-Gy-Routes"
+    state: "present"
+    members: "target:18291:110"
+
+prefix_lists:
+  - name: "EXPORT_Ga_To_DCIN"
+    state: "present"
+    ips:
+     - ip: "10.247.131.84/32"
+     - ip: "10.247.131.87/32"    
+  - name: "IMPORT_DCIN_To_Ga"
+    state: "present"
+    ips:
+     - ip: "10.37.0.0/16"
+     - ip: "10.39.0.0/16"  
+
+
+bgp:
+  - name: xxx10.247.255.237
+    description: "DESCRIPTION_TEST"
+    group_name: "test"
+    state: "present"
+    local_as: 64710
+    no_prepend: true
+    remote_as: 65512
+    replace_as: true
+    local_address: 10.247.255.233
+    import: "Import-Gy-Routes-from-L3VPN"
+    export: "Export-Gy-Routes-to-L3VPN"
+    vrf: Gi
+
+
+ospf:
+
+
+
+static:
+
+

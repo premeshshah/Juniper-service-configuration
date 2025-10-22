@@ -1,0 +1,110 @@
+#jinja2: trim_blocks:False
+{%- for item in prefix_lists -%}
+{# WHEN STATE IS PRESENT and CONFIGURATION doesnt exist. #}
+{% if item.state == 'present' and 'set policy-options prefix-list '+item.name  not in CUR_CONFIG.stdout[0]%}
+policy-options  {
+    prefix-list {{ item.name }} {
+        {%- for subitem in item.ips %}
+             {{ subitem.ip }};            
+        {%- endfor %}
+    }    
+}
+{# WHEN STATE IS ABSENT and CONFIGURATION exists. #}
+{% elif item.state == 'absent' and 'set policy-options prefix-list '+item.name in CUR_CONFIG.stdout[0] %} 
+policy-options  {
+    delete: prefix-list {{ item.name }} ;
+}
+{% endif %}
+{%- endfor %}
+{%- for item in communities %}
+{# WHEN STATE IS PRESENT and CONFIGURATION doesnt exist. #}
+{% if item.state == 'present' and 'set policy-options community '+item.name  not in CUR_CONFIG.stdout[0]%}
+policy-options  {
+    community {{ item.name }} members {{ item.members }};  
+}
+{# WHEN STATE IS ABSENT and CONFIGURATION exists. #}
+{% elif item.state == 'absent' and 'set policy-options community '+item.name in CUR_CONFIG.stdout[0] %} 
+policy-options  {
+    delete: community {{ item.name }} ;
+}
+{% endif %}
+{%- endfor %}
+{%- for item in policies %}
+{# WHEN STATE IS PRESENT and CONFIGURATION doesnt exist. #}
+{% if item.state == 'present' and 'set policy-options policy-statement '+item.name  not in CUR_CONFIG.stdout[0]%}
+policy-options  {
+    policy-statement {{ item.name }} {
+        {%- for subitem in item.terms %}
+             term {{ subitem.name}}  {            
+         {% if subitem.from_protocols is defined or subitem.from_community is defined or subitem.from_prefix_list_filter is defined %}
+                 from {
+         {% if subitem.from_protocols is defined %} 
+          {%- for subitem2 in subitem.from_protocols %}
+                    protocol  {{ subitem2 }} ;   
+          {%- endfor %} 
+         {% endif %} 
+         {% if subitem.from_community is defined %}
+            {%- for subitem2 in subitem.from_community %}
+                    community  {{ subitem2 }} ;   
+          {%- endfor %} 
+          {% endif %}  
+          {% if subitem.from_prefix_list_filter is defined %}
+             {%- for subitem2 in subitem.from_prefix_list_filter %}
+
+                    prefix-list {{ subitem2 }};  
+          {%- endfor %} 
+          {% endif %}
+                }
+          {% endif %}
+ 
+ {% if subitem.then_community is defined or subitem.then_action is defined or subitem.then_local_pref is defined %}
+                 then {
+         {% if subitem.then_local_pref is defined %} 
+          {%- for subitem2 in subitem.then_local_pref %}
+                    local-preference  {{ subitem2 }} ;   
+          {%- endfor %} 
+         {% endif %} 
+         {% if subitem.then_community is defined %}
+            {%- for subitem2 in subitem.then_community %}
+                    community  add {{ subitem2 }} ;   
+          {%- endfor %} 
+          {% endif %}  
+          {% if subitem.then_action is defined %}
+             {%- for subitem2 in subitem.then_action %}
+                    {{ subitem2 }};
+          {%- endfor %} 
+          {% endif %}
+                }
+          {% endif %}
+     }
+    {%- endfor %}
+    }    
+}
+{# WHEN STATE IS ABSENT and CONFIGURATION exists. #}
+{% elif item.state == 'absent' and 'set policy-options policy-statement '+item.name in CUR_CONFIG.stdout[0] %} 
+policy-options  {
+    delete: policy-statement {{ item.name }} ;
+}
+{% endif %}
+{%- endfor %}
+
+{%- for item in vrfs %}
+{# WHEN STATE IS PRESENT and CONFIGURATION doesnt exist. #}
+{% if item.state == 'present' and 'set routing-instances '+item.name  not in CUR_CONFIG.stdout[0]%}
+routing-instances {{ item.name }} {
+    instance-type vrf;
+    vrf-table-label;
+        {%- for subitem in item.vrf_import %}
+    vrf-import {{ subitem.name }};            
+        {%- endfor %}
+        {%- for subitem in item.vrf_export %}
+    vrf-export {{ subitem.name }};            
+        {%- endfor %}
+}
+{# WHEN STATE IS ABSENT and CONFIGURATION exists. #}
+{% elif item.state == 'absent' and 'set routing-instances '+item.name in CUR_CONFIG.stdout[0] %} 
+
+delete: routing-instances {{ item.name }} ;
+
+{% endif %}
+{%- endfor %}

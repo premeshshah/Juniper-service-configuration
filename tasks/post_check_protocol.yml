@@ -1,0 +1,36 @@
+
+---
+- name: "BLOCK >> Perform variable post-checking on BGP"
+  block:
+
+   # Print the output of the BGP peering for debugging, but it will be
+   # ugly and hard to read. This NEW_BGP variable is never used
+   # outside of this task file.
+    - name: "DEBUG >> Print current Config in Set format"
+      debug:
+        msg: "{{ NEW_BGP.stdout[0] }}"
+        verbosity: 1
+
+
+
+
+    # Entries for BGP that are supposed to be present, per the state selector,
+    # must be present at this point. If they are not, the task fails.
+    # the verification is checking the BGP IP  in show bgp summary , this will not verify Established.
+    - name: "SYS >> Verify BGP present entries are present"
+      assert:
+        that:
+          - "item.name in NEW_BGP.stdout[0]"
+        quiet: true
+        msg: |-
+          BGP  {{ item.name }} not found when state was 'present'
+      when: "item.state == 'present' and item.name is defined"
+      loop: "{{ bgp }}"
+      loop_control:
+        label: >-
+          Present? {{ item.name }}:
+
+
+
+
+  delegate_to: "localhost"

@@ -1,0 +1,153 @@
+---
+- name: "BLOCK >> Perform variable pre-checking"
+  block:
+    # Perform some preliminary error checking on the interfaces list to
+    # ensure it is defined and is a list. Perform similar checks on
+    # the vrf string.
+    - name: "SYS >> Assert 'vrfs'/'policies'/'communities'/'prefix_lists' var is defined"
+      assert:
+        that:
+          - "vrfs is defined"
+          - "policies is defined"
+          - "communities is defined"
+          - "prefix_lists is defined"
+        quiet: true
+        msg: "'vrfs'/'policies'/'communities'/'prefix_lists'  must be defined per host"
+
+
+    # Each VRF entry must have a valid name (a non-empty string), a state
+    # value of either present or absent, atleast one vrf-import and one vrf-export.
+    - name: "SYS >> Assert VRF name is valid and have import/export polices."
+      assert:
+        that:
+          - "item.name"
+          - "item.state == 'present' or item.state == 'absent'"
+          - "item.vrf_import and item.vrf_import !=''"
+          - "item.vrf_export and item.vrf_export !=''"
+        quiet: true
+        msg: |-
+          Name must be a non-empty string; saw {{ item.name }}
+          state must be 'present' or 'absent'; saw {{ item.state }}
+          vrf_import must be present and non empty; saw {{ item.name }}
+          vrf_export must be present and non empty; saw {{ item.name }}
+      loop: "{{ vrfs }}"
+      loop_control:
+        label: >-
+          Interface Entry {{ item.name}}:
+
+    - set_fact:
+        policies_name: "{{ policies_name + '  ' + item.name | replace('-','_') }} "
+      loop: "{{ policies }}"
+      when: "item.name is defined and item.state == 'present'" 
+    - debug:
+        var: policies_name
+        verbosity: 1
+
+    # Verify that VRF import defined under vrf
+    # will be added on the devices as a part of policies.
+    - name: "SYS >> Assert VRF import polices has state present under policies."
+      assert:
+        that:
+          - "item.1.name | replace('-','_') in policies_name"
+        quiet: true
+        msg: |-
+          vrf_import must be present under Policies within Yaml; saw {{ item.1.name}}
+      with_subelements: 
+        - "{{ vrfs }}"
+        - vrf_import
+      loop_control:
+        label: >-
+          Interface Entry {{ item.0.name}}
+
+    # Verify that VRF export defined under vrf
+    # will be added on the devices as a part of policies.
+    - name: "SYS >> Assert VRF export polices has state present under policies."
+      assert:
+        that:
+          - "item.1.name | replace('-','_') in policies_name"
+        quiet: true
+        msg: |-
+          vrf_import must be present under Policies within Yaml; saw {{ item.1.name}}
+      with_subelements:
+        - "{{ vrfs }}"
+        - vrf_export
+      loop_control:
+        label: >-
+          Interface Entry {{ item.0.name}}
+
+    - set_fact:
+        communities_name: "{{ communities_name + '  ' + item.name | replace('-','_') }} "
+      loop: "{{ communities }}"
+      when: "item.name is defined and item.state == 'present'" 
+    - debug:
+        var: communities_name
+        verbosity: 1
+
+    - set_fact:
+        policy: "{{ policy  + item.1.from_community }}"
+      when: "item.1.from_community is defined"
+      with_subelements:
+        - "{{ policies }}"
+        - terms
+
+    - set_fact:
+        policy: "{{ policy  + item.1.then_community }}"
+      when: "item.1.then_community is defined"
+      with_subelements:
+        - "{{ policies }}"
+        - terms
+
+#      loop: "{{ policies.terms }}"
+    - debug:
+        var: policy
+        verbosity: 1
+
+    # Verify that community defined under policies
+    # will be added on the devices as a part of communities.
+    - name: "SYS >> Assert Polices has state present under communities."
+      assert:
+        that:
+          - "item | replace('-','_') in communities_name"
+        quiet: true
+        msg: |-
+          Communities defined under policies must be present under communities within Yaml; saw {{ item}}
+     # when: "item.name is defined"
+      with_items: 
+        - "{{ policy }}"
+
+    - set_fact:
+        prefix_lists_name: "{{ prefix_lists_name + '  ' + item.name | replace('-','_') }} "
+      loop: "{{ prefix_lists }}"
+      when: "item.name is defined and item.state == 'present'" 
+    - debug:
+        var: prefix_lists
+        verbosity: 1
+
+    - set_fact:
+        policy_prefix: "{{ policy_prefix  + item.1.from_prefix_list_filter }}"
+      when: "item.1.from_prefix_list_filter is defined"
+      with_subelements:
+        - "{{ policies }}"
+        - terms
+
+
+
+    - debug:
+        var: policy_prefix
+        verbosity: 1
+
+    # Verify that prefix-list defined under policies
+    # will be added on the devices as a part of prefix-list.
+    - name: "SYS >> Assert Polices has state present under prefix-list."
+      assert:
+        that:
+          - "item | replace('-','_') in prefix_lists_name"
+        quiet: true
+        msg: |-
+          prefix-list defined under policies must be present under prefix_lists within Yaml; saw {{ item}}
+     # when: "item.name is defined"
+      with_items: 
+        - "{{ policy_prefix }}"
+
+
+  delegate_to: "localhost"

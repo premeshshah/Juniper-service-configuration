@@ -1,0 +1,308 @@
+
+---
+- name: "BLOCK >> Perform variable pre-checking"
+  block:
+    # Perform some preliminary error checking on the protocol list to
+    # ensure it is defined and is a list. 
+    - name: "SYS >> Assert 'bgp'/ 'ospf'/ 'ospf3' / 'static' / 'static_v6' var is defined"
+      assert:
+        that:
+          - "bgp is defined"
+          - "ospf is defined"
+          - "ospf3 is defined"
+          - "static is defined"
+          - "static_v6 is defined"
+        quiet: true
+        msg: |-
+           "'bgp'  must be defined per host"
+           "'ospf'  must be defined per host"
+           "'static'  must be defined per host"
+           "'ospf3'  must be defined per host"
+           "'static_v6'  must be defined per host"
+
+    # Each bgp entry must have a valid description (a non-empty string), a state
+    # value of either present or absent, and a valid VRF name
+    - name: "SYS >> Assert BGP IP, description, VRF ,local-as ,remote_as and local_address are valid"
+      assert:
+        that:
+          - "item.description"
+          - "item.state == 'present' or item.state == 'absent'"
+          - "item.vrf"
+          - "item.local_as"
+          - "item.name | ipaddr"
+          - "'/' not in item.name"
+          - "'/' not in item.local_address"
+          - "item.local_address | ipaddr"
+        quiet: true
+        msg: |-
+          Description must be a non-empty string; saw {{ item.description }}
+          state must be 'present' or 'absent'; saw {{ item.state }}
+          VRF must be present; saw {{ item.name }}
+          BGP IP should be valid IPv4 or IPv6 entry; saw {{ item.name }}
+          BGP local-address should be valid IPv4 or IPv6 entry; saw {{ item.local_address }}
+      loop: "{{ bgp }}"
+      loop_control:
+        label: >-
+          BGP Entry {{ item.name}}:
+
+    # Each bgp entry must have a valid Family and policy
+    - name: "SYS >> Assert BGP Family and Policies are defined"
+      assert:
+        that:
+          - "item.family"
+          - "item.bgp_import"
+          - "item.bgp_export"
+        quiet: true
+        msg: |-
+          BGP Family and import/export policy should be defined.; saw {{ item.name }}
+      loop: "{{ bgp }}"
+      loop_control:
+        label: >-
+          BGP Entry {{ item.name}}:
+
+    # Verify that BGP import defined under vrf
+    # will be added on the devices as a part of policies.
+    - name: "SYS >> Assert BGP import polices has state present under policies."
+      assert:
+        that:
+          - "item.1.name | replace('-','_') in policies_name"
+        quiet: true
+        msg: |-
+          BGP import must be present under Policies within Yaml; saw {{ item.1.name}}
+      with_subelements: 
+        - "{{ bgp }}"
+        - bgp_import
+      loop_control:
+        label: >-
+          Policy Entry {{ item.0.name}}
+
+    # Verify that BGP export defined under vrf
+    # will be added on the devices as a part of policies.
+    - name: "SYS >> Assert BGP export polices has state present under policies."
+      assert:
+        that:
+          - "item.1.name | replace('-','_') in policies_name"
+        quiet: true
+        msg: |-
+          BGP_export must be present under Policies within Yaml; saw {{ item.1.name}}
+      with_subelements:
+        - "{{ bgp }}"
+        - bgp_export
+      loop_control:
+        label: >-
+          Policy Entry {{ item.0.name}}
+
+
+    # Verify that BGP has loops defined when
+    # local-as is not 18291 or 65291.
+    - name: "SYS >> Assert loops defined when local-as is not TPG IPN AS."
+      assert:
+        that:
+          - "item.loops is defined"
+        quiet: true
+        msg: |-
+          Loops should be configured when Local-AS is not TPG IPN AS; saw {{ item.name , item.local_as }}
+      when: "item.local_as not in ['18291','65291']"
+      loop: "{{ bgp }}"
+      loop_control:
+        label: >-
+          Interface Entry {{ item.name}}:
+
+    # Each OSPF entry must have a valid area (a non-empty string), a state
+    # value of either present or absent, and a valid VRF name
+    - name: "SYS >> Assert OSPF interface, area and VRF are valid"
+      assert:
+        that:
+          - "item.state == 'present' or item.state == 'absent'"
+          - "item.vrf"
+          - "item.area"
+          - "'.' in item.area"
+          - "'.' in item.name"
+        quiet: true
+        msg: |-
+          Area must be defined and have '.'; saw {{ item.name }}
+          state must be 'present' or 'absent'; saw {{ item.state }}
+          VRF must be present; saw {{ item.name }}
+          Interface should be a valid sub-interface; saw {{ item.name }}
+      loop: "{{ ospf }}"
+      loop_control:
+        label: >-
+          OSPF Entry {{ item.name}}:
+
+
+
+    # OSPF area 0.0.0.0 can not be a STUB area
+    - name: "SYS >> Assert OSPF area 0.0.0.0 can not be a STUB area"
+      assert:
+        that:
+          - "item.area not in ['0.0.0.0']"
+        quiet: true
+        msg: |-
+          OSPF area should be non Zero for Stub.; saw {{ item.name , item.area }}
+      when: "item.stub is defined and item.stub"
+      loop: "{{ ospf }}"
+      loop_control:
+        label: >-
+          OSPF Entry {{ item.name}}:
+
+    # Verify that OSPF import defined under ospf
+    # will be added on the devices as a part of policies.
+    - name: "SYS >> Assert OSPF import polices has state present under policies."
+      assert:
+        that:
+          - "item.1.name | replace('-','_') in policies_name"
+        quiet: true
+        msg: |-
+          OSPF import must be present under Policies within Yaml; saw {{ item.1.name}}
+      with_subelements: 
+        - "{{ ospf }}"
+        - ospf_import
+      loop_control:
+        label: >-
+          Policy Entry {{ item.0.name}}
+
+    # Verify that OSPF export defined under ospf
+    # will be added on the devices as a part of policies.
+    - name: "SYS >> Assert OSPF export polices has state present under policies."
+      assert:
+        that:
+          - "item.1.name | replace('-','_') in policies_name"
+        quiet: true
+        msg: |-
+          OSPF export must be present under Policies within Yaml; saw {{ item.1.name}}
+      with_subelements:
+        - "{{ ospf }}"
+        - ospf_export
+      loop_control:
+        label: >-
+          Policy Entry {{ item.0.name}}
+
+
+    # Verify that BGP has loops defined when
+    # local-as is not 18291 or 65291.
+    - name: "SYS >> Assert loops defined when local-as is not TPG IPN AS."
+      assert:
+        that:
+          - "item.loops is defined"
+        quiet: true
+        msg: |-
+          Loops should be configured when Local-AS is not TPG IPN AS; saw {{ item.name , item.local_as }}
+      when: "item.local_as not in ['18291','65291']"
+      loop: "{{ bgp }}"
+      loop_control:
+        label: >-
+          Interface Entry {{ item.name}}:
+
+    # Each OSPF3 entry must have a valid area (a non-empty string), a state
+    # value of either present or absent, and a valid VRF name
+    - name: "SYS >> Assert OSPF3 interface, area and VRF are valid"
+      assert:
+        that:
+          - "item.state == 'present' or item.state == 'absent'"
+          - "item.vrf"
+          - "item.area"
+          - "'.' in item.area"
+          - "'.' in item.name"
+        quiet: true
+        msg: |-
+          Area must be defined and have '.'; saw {{ item.name }}
+          state must be 'present' or 'absent'; saw {{ item.state }}
+          VRF must be present; saw {{ item.name }}
+          Interface should be a valid sub-interface; saw {{ item.name }}
+      loop: "{{ ospf3 }}"
+      loop_control:
+        label: >-
+          OSPF3 Entry {{ item.name}}:
+
+
+    # OSPF3 area 0.0.0.0 can not be a STUB area
+    - name: "SYS >> Assert OSPF3 area 0.0.0.0 can not be a STUB area"
+      assert:
+        that:
+          - "item.area not in ['0.0.0.0']"
+        quiet: true
+        msg: |-
+          OSPF area should be non Zero for Stub.; saw {{ item.name , item.area }}
+      when: "item.stub is defined and item.stub"
+      loop: "{{ ospf3 }}"
+      loop_control:
+        label: >-
+          OSPF3 Entry {{ item.name}}:
+
+
+    # Verify that OSPF3 import defined under ospf
+    # will be added on the devices as a part of policies.
+    - name: "SYS >> Assert OSPF3 import polices has state present under policies."
+      assert:
+        that:
+          - "item.1.name | replace('-','_') in policies_name"
+        quiet: true
+        msg: |-
+          OSPF3 import must be present under Policies within Yaml; saw {{ item.1.name}}
+      with_subelements: 
+        - "{{ ospf3 }}"
+        - ospf_import
+      loop_control:
+        label: >-
+          Policy Entry {{ item.0.name}}
+
+    # Verify that OSPF3 export defined under ospf
+    # will be added on the devices as a part of policies.
+    - name: "SYS >> Assert OSPF3 export polices has state present under policies."
+      assert:
+        that:
+          - "item.1.name | replace('-','_') in policies_name"
+        quiet: true
+        msg: |-
+          OSPF3 export must be present under Policies within Yaml; saw {{ item.1.name}}
+      with_subelements:
+        - "{{ ospf3 }}"
+        - ospf_export
+      loop_control:
+        label: >-
+          Policy Entry {{ item.0.name}}
+
+
+    # Each STATIC entry must have a valid next_hop (a non-empty string), a state
+    # value of either present or absent, and a valid VRF name
+    - name: "SYS >> Assert STATIC interface, area and VRF are valid"
+      assert:
+        that:
+          - "item.state == 'present' or item.state == 'absent'"
+          - "item.vrf"
+          - "item.next_hop"
+          - "'/' in item.name"
+          - "'.' in item.name"
+        quiet: true
+        msg: |-
+          STATIC route must be defined and have subnet; saw {{ item.name }}
+          state must be 'present' or 'absent'; saw {{ item.state }}
+          VRF must be present; saw {{ item.name }}
+      loop: "{{ static }}"
+      loop_control:
+        label: >-
+          STATIC Entry {{ item.name}}:
+
+
+    # Each STATIC_v6 entry must have a valid next_hop (a non-empty string), a state
+    # value of either present or absent, and a valid VRF name
+    - name: "SYS >> Assert STATIC_v6 interface, area and VRF are valid"
+      assert:
+        that:
+          - "item.state == 'present' or item.state == 'absent'"
+          - "item.vrf"
+          - "item.next_hop"
+          - "'/' in item.name"
+          - "':' in item.name"
+        quiet: true
+        msg: |-
+          STATIC_v6 route must be defined and have subnet; saw {{ item.name }}
+          state must be 'present' or 'absent'; saw {{ item.state }}
+          VRF must be present; saw {{ item.name }}
+      loop: "{{ static_v6 }}"
+      loop_control:
+        label: >-
+          STATIC Entry {{ item.name}}:
+
+
+  delegate_to: "localhost"

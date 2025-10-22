@@ -1,0 +1,105 @@
+! BEGIN 10.49.163.24 @ 20200921T180538
+! Updates:
+
+[edit interfaces ae50]
++    unit 1000 {
++        description np-nbi-mano;
++        vlan-id 1000;
++        family inet {
++            address 10.59.136.5/27 {
++                vrrp-group 1 {
++                    virtual-address 10.59.136.1;
++                    priority 110;
++                    preempt;
++                    accept-data;
++                }
++            }
++        }
++    }
++    unit 1001 {
++        description "mgt-vpod atlas nbi";
++        vlan-id 1001;
++        family inet {
++            address 10.59.16.27/29;
++        }
++        family inet6 {
++            address fd88:6e00:b100:1002::6/64 {
++                vrrp-inet6-group 1 {
++                    virtual-inet6-address fd88:6e00:b100:1002::1;
++                    priority 110;
++                    preempt;
++                    accept-data;
++                }
++            }
++        }
++    }
++    unit 1002 {
++        description "mgt-vpod atlas nbi";
++        vlan-id 1002;
++        family inet6 {
++            address fd88:6e00:b100:1001::6/64;
++        }
++    }
+-    unit 1412 {
+-        vlan-id 1412;
+-        family inet {
+-            address 1.1.1.1/30;
+-        }
+-    }
+[edit routing-instances VRF-INTERNET-NN]
+-    interface ae50.1412;
+!
+!ROLLBACK
+!
+!Use Load patch terminal and paste below:
+
+[edit interfaces ae50]
+-    unit 1000 {
+-        description np-nbi-mano;
+-        vlan-id 1000;
+-        family inet {
+-            address 10.59.136.5/27 {
+-                vrrp-group 1 {
+-                    virtual-address 10.59.136.1;
+-                    priority 110;
+-                    preempt;
+-                    accept-data;
+-                }
+-            }
+-        }
+-    }
+-    unit 1001 {
+-        description "mgt-vpod atlas nbi";
+-        vlan-id 1001;
+-        family inet {
+-            address 10.59.16.27/29;
+-        }
+-        family inet6 {
+-            address fd88:6e00:b100:1002::6/64 {
+-                vrrp-inet6-group 1 {
+-                    virtual-inet6-address fd88:6e00:b100:1002::1;
+-                    priority 110;
+-                    preempt;
+-                    accept-data;
+-                }
+-            }
+-        }
+-    }
+-    unit 1002 {
+-        description "mgt-vpod atlas nbi";
+-        vlan-id 1002;
+-        family inet6 {
+-            address fd88:6e00:b100:1001::6/64;
+-        }
+-    }
++    unit 1412 {
++        vlan-id 1412;
++        family inet {
++            address 1.1.1.1/30;
++        }
++    }
+[edit routing-instances VRF-INTERNET-NN]
++    interface ae50.1412;
+
+
+! END   10.49.163.24 @ 20200921T180538

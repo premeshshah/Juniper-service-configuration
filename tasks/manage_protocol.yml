@@ -1,0 +1,89 @@
+
+---
+# Ask the router what Configurations already exist 
+# and store them in a list of CUR config.
+- name: "JUNOS >> Get current configured interfaces inside VRF"
+  junos_command:
+    commands: "show configuration"
+    display: set
+  register: "CUR_CONFIG"
+
+# Print the output of the current configurations for debugging, but it will be
+# ugly and hard to read. This CUR_CONFIG variable is never used
+# outside of this task file.
+- name: "DEBUG >> Print current Config in Set format"
+  debug:
+    msg: "{{ CUR_CONFIG.stdout[0] }}"
+    verbosity: 1
+
+# Ask the router what BGP are already configured and store them
+# in a list of current BGP.
+- name: "JUNOS >> Get current configured BGP"
+  junos_command:
+    commands: "show bgp summary"
+  register: "CUR_BGP"
+
+# Ask the router what OSPF are already configured and store them
+# in a list of current OSPF.
+- name: "JUNOS >> Get current configured OSPF"
+  junos_command:
+    commands: "show ospf neighbor instance all"
+  register: "CUR_OSPF"
+
+
+# Ask the router what OSPF3 are already configured and store them
+# in a list of current OSPF3.
+- name: "JUNOS >> Get current configured OSPF3"
+  junos_command:
+    commands: "show ospf3 neighbor instance all"
+  register: "CUR_OSPF3"
+
+# This will generate VRF specific config on the file.
+- name: "JUNOS >> Generating configurations"
+  template:
+    src: "../templates/protocols.j2"
+    dest: "{{ LOG_PATH }}{{inventory_hostname}}_protocols.conf"
+
+
+# This will configure VRF specific to the router.
+#
+# Notify the "updates exist" handlers when changes occur.
+- name: "JUNOS >> Merging configurations on router"
+  juniper_junos_config:
+    provider:
+      host: "{{ ansible_host }}"
+      timeout: 120
+    load: merge
+    src: "{{ LOG_PATH }}{{inventory_hostname}}_protocols.conf"
+    check_commit: yes
+    comment: Config through Ansible Playbook by user {{ ansible_user }} for CRQ {{ CRQ }}. 
+  register: "OTC_PROTOCOL_CONFIG"
+  changed_when: "OTC_PROTOCOL_CONFIG.diff_lines is defined"
+  notify: "protocol updates exist"
+
+# Print the Config for DEBUG purpose only.
+- name: "print OTC_PROTOCOL_CONFIG"
+  debug:
+    msg: "{{ OTC_PROTOCOL_CONFIG }}"
+    verbosity: 1
+
+# Pause for 5 seconds to allow Router to add routes in routing table.
+- pause:
+    seconds: 5
+
+
+# Ask the router what BGP are newly configured and store them
+# in a list of new BGP.
+- name: "JUNOS >> Get current configured BGP"
+  junos_command:
+    commands: "show bgp summary"
+  register: "NEW_BGP"
+
+# Print the output of the new bgp for debugging. 
+ 
+- name: "DEBUG >> Print new BGP summary"
+  debug:
+    msg: "{{ NEW_BGP.stdout[0] }}"
+    verbosity: 1
+
+

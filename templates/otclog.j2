@@ -1,0 +1,21 @@
+! BEGIN {{ inventory_hostname }} @ {{ DTG }}
+! Updates:
+{% for item in OTC_CONFIG.diff_lines -%}
+{{ item }}
+{% endfor %}
+!
+!ROLLBACK
+!
+!Use Load patch terminal and paste below:
+{% for item in OTC_CONFIG.diff_lines -%}
+{% if "+  " in item %}
+{{ item | replace("+  ","-  ") }}
+{% elif "-  " in item %}
+{{ item | replace("-  ","+  ") }}
+{% else %}
+{{ item }}
+{% endif %}
+{% endfor %}
+
+
+! END   {{ inventory_hostname }} @ {{ DTG }}

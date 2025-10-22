@@ -1,0 +1,11 @@
+---
+ci_test: false
+log: true
+exist_alert: false
+ansible_python_interpreter: "/usr/bin/python3"
+ansible_network_os: "junos"
+#ansible_connection: network_cli
+ansible_user: "root"
+ansible_password: "Embe1mpls"
+CRQ: "DUMMY1111"
+...

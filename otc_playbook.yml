@@ -1,0 +1,97 @@
+---
+# This play read the input file and J2 template to create the config as a file 
+# and deploy on each device (assumine ci_test is false).
+- name: "Manage VNI interfaces on OTC devices"
+  hosts: "otc_router"
+  vars:
+    policies_name: "policy"
+    communities_name: "community"
+    policy: []
+    prefix_lists_name: "prefix"
+    policy_prefix: []
+  connection: local
+  gather_facts: no
+  roles:
+    - Juniper.junos
+  tasks:
+    # When 'log' is true, execute the log preparation
+    - name: "INCLUDE >> Perform logging preparation if 'log' is true"
+      include_tasks: "tasks/log_setup.yml"
+      when: "log"
+
+    # Ensure VRF inputs are correct and ready for processing
+    - name: "INCLUDE >> Perform preliminary error checking on VRF inputs"
+      include_tasks: "tasks/pre_check_vrf.yml"
+
+    # Ensure inputs are correct and ready for processing
+    - name: "INCLUDE >> Perform preliminary error checking on inputs"
+      include_tasks: "tasks/pre_check.yml"
+
+    # Ensure protocol inputs are correct and ready for processing
+    - name: "INCLUDE >> Perform preliminary error checking on protocol inputs"
+      include_tasks: "tasks/pre_check_protocol.yml"
+
+    # When CI testing is false (the general case), then log into the routers,
+    # collect their information, and make appropriate VRF specific updates.
+    - name: "INCLUDE >> Manage Interface config on router"
+      include_tasks: "tasks/manage_vrf.yml"
+      when: "not ci_test"
+
+    # Ensure post checks are correct and verify the VRF configuration done.
+    - name: "INCLUDE >> Perform POST error checking on VRF configuration done"
+      include_tasks: "tasks/post_check_vrf.yml"
+
+    # When CI testing is false (the general case), then log into the routers,
+    # collect their interface information, and make appropriate updates.
+    - name: "INCLUDE >> Manage Interface config on router"
+      include_tasks: "tasks/manage_interface.yml"
+      when: "not ci_test"
+
+    # Ensure post checks are correct and verify the configuration done.
+    - name: "INCLUDE >> Perform POST error checking on configuration done"
+      include_tasks: "tasks/post_check.yml"
+
+    # When CI testing is false (the general case), then log into the routers,
+    # collect their protocol information, and make appropriate updates.
+    - name: "INCLUDE >> Manage protocol config on router"
+      include_tasks: "tasks/manage_protocol.yml"
+      when: "not ci_test"
+
+    # Ensure post checks are correct and verify the configuration done.
+    - name: "INCLUDE >> Perform Protocols POST error checking on configuration done"
+      include_tasks: "tasks/post_check_protocol.yml"
+
+  # If these handlers are invoked, it means that changes to the state
+  # table occurred, and these changes should be appropriately logged.
+  handlers:
+    # The updates will be assembled into one text blob using newlines
+    # and written to the screen for interested users.
+    - name: "LOG >> Print updates written to device to stdout"
+      listen: "updates exist"
+      debug:
+        msg: "{{ OTC_CONFIG.diff_lines | join('\n') }}"
+      #  verbosity: 1
+    
+    # The updates will be assembled into one text blob using newlines
+    # and written to the screen for interested users.
+    - name: "LOG >> Print VRF updates written to device to stdout"
+      listen: "vrf updates exist"
+      debug:
+        msg: "{{ OTC_VRF_CONFIG.diff_lines | join('\n') }}"
+      #  verbosity: 1
+
+    # The updates will be assembled into one text blob using newlines
+    # and written to the screen for interested users.
+    - name: "LOG >> Print protocol updates written to device to stdout"
+      listen: "protocol updates exist"
+      debug:
+        msg: "{{ OTC_PROTOCOL_CONFIG.diff_lines | join('\n') }}"
+      #  verbosity: 1
+
+# This will ceate a file to log the rollback.
+    - name: "INCLUDE >> Write vrf logs to disk if 'log' is true"
+      include: "tasks/log_write.yml"
+      when: "log"
+
+...
+

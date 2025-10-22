@@ -1,0 +1,245 @@
+#jinja2: trim_blocks:False
+{%- for item in bgp -%}
+{# WHEN STATE IS PRESENT and CONFIGURATION doesnt exist. #}
+{% if item.state == 'present' and item.name  not in CUR_BGP.stdout[0]%}
+routing-instances {{ item.vrf }} {
+    protocols {
+        bgp {
+            group {{ item.group_name }} {  
+                neighbor {{ item.name }} {
+                     description {{ item.description }};
+                    {% if item.disable_4byte_as is defined and item.disable_4byte_as %}
+                     disable-4byte-as;
+                     {% endif %}
+                }
+                type {{ item.type }};
+                peer-as {{ item.remote_as }};
+                {% if item.loops is defined and item.no_prepend is defined and item.no_prepend %}
+                local-as {{ item.local_as }} loops {{ item.loops }} private no-prepend-global-as;
+                {% elif item.loops is defined %}
+                local-as {{ item.local_as }} loops {{ item.loops }} private;
+                {% else %}
+                local-as {{ item.local_as }};
+                {% endif %}
+                local-address {{ item.local_address }};
+                {% if item.multihop is defined %}
+                multihop {
+                  {{ item.multihop }};
+                }
+                {% endif %}
+                {%- for subitem in item.bgp_import %}
+                import {{ subitem.name }};            
+                {%- endfor %}
+                {%- for subitem in item.bgp_export %}
+                export {{ subitem.name }};            
+                {%- endfor %}
+                 {%- for subitem in item.family %}
+                family {{ subitem.name }} {
+                    unicast;
+                }            
+                {%- endfor %}   
+            }
+        }
+    }   
+}
+{# WHEN STATE IS ABSENT and CONFIGURATION exists. #}
+{% elif item.state == 'absent' and item.name in CUR_BGP.stdout[0] %} 
+routing-instances {{ item.vrf }}  {
+
+    protocols {
+        bgp {
+            group {{ item.group_name }} {   
+                delete: neighbor {{ item.name }};
+            }
+        }  
+    }  
+}
+
+{% endif %}
+{%- endfor %}
+
+
+
+
+{%- for item in ospf -%}
+{# WHEN STATE IS PRESENT and CONFIGURATION doesnt exist. #}
+{% if item.state == 'present' and item.name  not in CUR_OSPF.stdout[0]%}
+routing-instances {{ item.vrf }} {
+    protocols {
+        ospf {
+            {% if item.domain_id is defined %}  
+            domain-id {{ item.domain_id }};
+            {% endif %}
+            {%- for subitem in item.ospf_import %}
+            import {{ subitem.name }};            
+            {%- endfor %}
+            {%- for subitem in item.ospf_export %}
+            export {{ subitem.name }};            
+            {%- endfor %}
+            {% if item.domain_id is defined %}  
+            reference-bandwidth {{ item.reference_bandwidth }};
+            {% endif %}
+            area {{ item.area }} {
+                {% if item.stub is defined and item.stub%}
+                stub default-metric 1 no-summaries; 
+                {% endif %}
+                interface {{ item.name }} {
+                    {% if item.interface_type is defined %}
+                    interface-type {{ item.interface_type }};
+                    {% endif %}
+                    {% if item.authentication_md5 is defined%}
+                    authentication {
+                    md5 1 key {{ item.authentication_md5 }};
+                    }
+                    {% endif %}
+                    {% if item.bfd is defined%}
+                            bfd-liveness-detection {
+                                minimum-interval {{ item.bfd }};
+                                multiplier 3;
+                            }
+                    {% endif %}
+                }
+            }
+        }
+    }   
+}
+{# WHEN STATE IS ABSENT and CONFIGURATION exists. #}
+{% elif item.state == 'absent' and item.name in CUR_OSPF.stdout[0] %} 
+routing-instances {{ item.vrf }}  {
+
+    protocols {
+        ospf {
+            area {{ item.area }} {   
+                delete: interface {{ item.name }};
+            }
+        }  
+    }  
+}
+
+{% endif %}
+{%- endfor %}
+
+
+
+{%- for item in ospf3 -%}
+{# WHEN STATE IS PRESENT and CONFIGURATION doesnt exist. #}
+{% if item.state == 'present' and item.name  not in CUR_OSPF3.stdout[0]%}
+routing-instances {{ item.vrf }} {
+    protocols {
+        ospf3 {
+            {% if item.domain_id is defined %}  
+            domain-id {{ item.domain_id }};
+            {% endif %}
+            {%- for subitem in item.ospf_import %}
+            import {{ subitem.name }};            
+            {%- endfor %}
+            {%- for subitem in item.ospf_export %}
+            export {{ subitem.name }};            
+            {%- endfor %}
+            {% if item.domain_id is defined %}  
+            reference-bandwidth {{ item.reference_bandwidth }};
+            {% endif %}
+            area {{ item.area }} {
+                {% if item.stub is defined and item.stub%}
+                stub default-metric 1 no-summaries; 
+                {% endif %}
+                interface {{ item.name }} {
+                    {% if item.interface_type is defined %}
+                    interface-type {{ item.interface_type }};
+                    {% endif %}
+                    {% if item.bfd is defined%}
+                            bfd-liveness-detection {
+                                minimum-interval {{ item.bfd }};
+                                multiplier 3;
+                            }
+                    {% endif %}
+                }
+            }
+        }
+    }   
+}
+{# WHEN STATE IS ABSENT and CONFIGURATION exists. #}
+{% elif item.state == 'absent' and item.name in CUR_OSPF3.stdout[0] %} 
+routing-instances {{ item.vrf }}  {
+
+    protocols {
+        ospf3 {
+            area {{ item.area }} {   
+                delete: interface {{ item.name }};
+            }
+        }  
+    }  
+}
+
+{% endif %}
+{%- endfor %}
+
+
+{%- for item in static -%}
+{# WHEN STATE IS PRESENT and CONFIGURATION doesnt exist. #}
+{% if item.state == 'present' and 'static route '+item.name  not in CUR_CONFIG.stdout[0]%}
+routing-instances {{ item.vrf }} {
+    routing-options {
+        static {
+            route {{ item.name }} {
+                {%- for subitem in item.next_hop %}
+                next-hop {{ subitem.name }};            
+                {%- endfor %}
+                {% if item.bfd is defined %}
+                        bfd-liveness-detection {
+                            minimum-interval {{ item.bfd }};
+                            multiplier 3;
+                        }
+                {% endif %}
+            }
+        }
+    }   
+}
+{# WHEN STATE IS ABSENT and CONFIGURATION exists. #}
+{% elif item.state == 'absent' and 'static route '+item.name in CUR_CONFIG.stdout[0] %} 
+routing-instances {{ item.vrf }}  {
+    routing-options {
+        static { 
+                delete: route {{ item.name }};
+            }
+        }  
+    }  
+
+{% endif %}
+{%- endfor %}
+
+
+{%- for item in static_v6 -%}
+{# WHEN STATE IS PRESENT and CONFIGURATION doesnt exist. #}
+{% if item.state == 'present' and 'static route '+item.name not in CUR_CONFIG.stdout[0] %}
+routing-instances {{ item.vrf }} {
+    routing-options {
+      rib {{ item.vrf }}.inet6.0 {
+        static {
+            route {{ item.name }} {
+                {%- for subitem in item.next_hop %}
+                next-hop {{ subitem.name }};
+                {%- endfor %}
+                {% if item.bfd is defined %}
+                        bfd-liveness-detection {
+                            minimum-interval {{ item.bfd }};
+                            multiplier 3;
+                        }
+                {% endif %}
+                }
+            }
+      }
+    }
+}
+{# WHEN STATE IS ABSENT and CONFIGURATION exists. #}
+{% elif item.state == 'absent' and 'static route '+item.name in CUR_CONFIG.stdout[0] %}
+routing-instances {{ item.vrf }}  {
+    routing-options {
+        static {
+                delete: route {{ item.name }};
+            }
+        }
+    }
+
+{% endif %}
+{%- endfor %}

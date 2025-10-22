@@ -1,0 +1,151 @@
+
+---
+- name: "BLOCK >> Perform variable post-checking"
+  block:
+
+   # Print the Locally available routes detail to stdout in raw format for troubleshooting
+    - name: "DEBUG >> Print Show route protocol local detail"
+      debug:
+        msg: "{{ INTERFACE_TERSE.stdout[0] }}"
+        verbosity: 1
+   # Print the VRRP interface detail to stdout in raw format for troubleshooting
+    - name: "DEBUG >> Print Show vrrp detail"
+      debug:
+        msg: "{{ VRRP_TERSE.stdout[0] }}"
+        verbosity: 1
+  # Entries for IPV4 that are supposed to be present, per the state selector,
+    # must be present at this point. If they are not, the task fails.
+    # the verification is checking the route(without subnet) in the show route protocol local.
+    - name: "SYS >> Verify IPv4 present entries are present"
+      assert:
+        that:
+          - "item.ipv4.split('/')[0] in INTERFACE_TERSE.stdout[0]"
+        quiet: true
+        msg: |-
+          Interface {{ item.interface }} IP {{ item.ipv4 }} not found when state was 'present'
+      when: "item.state == 'present' and item.ipv4 is defined"
+      loop: "{{ interfaces }}"
+      loop_control:
+        label: >-
+          Present? {{ item.interface , item.ipv4 }}:
+
+  # Entries for IPV6 that are supposed to be present, per the state selector,
+    # must be present at this point. If they are not, the task fails.
+    # the verification is checking the route(without subnet) in the show route protocol local.    - name: "SYS >> Verify present entries are present"
+    - name: "SYS >> Verify IPv6 present entries are present"
+      assert:
+        that:
+          - "item.ipv6.split('/')[0] in INTERFACE_TERSE.stdout[0]"
+        quiet: true
+        msg: |-
+          Interface {{ item.interface }} IP {{ item.ipv6 }} not found when state was 'present'
+      when: "item.state == 'present' and item.ipv6 is defined"
+      loop: "{{ interfaces }}"
+      loop_control:
+        label: >-
+          Present? {{ item.interface , item.ipv6 }}:
+
+
+    # Entries for IPV4 that are supposed to be absent, per the state selector,
+    # must be absent at this point. If they are not, the task fails.
+    # the verification is checking the route(without subnet) in the show route protocol local.
+    - name: "SYS >> Verify IPv4 absent entries are absent"
+      assert:
+        that:
+          - "not item.ipv4.split('/')[0] in INTERFACE_TERSE.stdout[0]"
+        quiet: true
+        msg: |-
+          Interface {{ item.interface }} IP {{ item.ipv4 }}  found when state was 'absent'
+      when: "item.state == 'absent' and item.ipv4 is defined"
+      loop: "{{ interfaces }}"
+      loop_control:
+        label: >-
+          Absent? {{ item.interface , item.ipv4 }}:
+
+    # Entries for IPV6 that are supposed to be absent, per the state selector,
+    # must be absent at this point. If they are not, the task fails.
+    # the verification is checking the route(without subnet) in the show route protocol local.
+    - name: "SYS >> Verify IPv6 absent entries are absent"
+      assert:
+        that:
+          - "not item.ipv6.split('/')[0] in INTERFACE_TERSE.stdout[0]"
+        quiet: true
+        msg: |-
+          Interface {{ item.interface }} IP {{ item.ipv6 }}  found when state was 'absent'
+      when: "item.state == 'absent' and item.ipv6 is defined"
+      loop: "{{ interfaces }}"
+      loop_control:
+        label: >-
+          Absent? {{ item.interface , item.ipv6 }}:
+
+
+  # Entries for VRRP IPV4 that are supposed to be present, per the state selector,
+    # must be present at this point. If they are not, the task fails.
+    # the verification is checking the route(without subnet) in the show route protocol local.
+    - name: "SYS >> Verify VRRP IPv4 present entries are present"
+      assert:
+        that:
+          - "item.interface in VRRP_TERSE.stdout[0]"
+        quiet: true
+        msg: |-
+          Interface {{ item.interface }} for VRRP IP {{ item.vrrp_ipv4 }} not found when state was 'present'
+      when: "item.state == 'present' and item.vrrp_ipv4 is defined"
+      loop: "{{ interfaces }}"
+      loop_control:
+        label: >-
+          Present? {{ item.interface , item.vrrp_ipv4 }}:
+
+
+  # Entries for VRRP IPV6 that are supposed to be present, per the state selector,
+    # must be present at this point. If they are not, the task fails.
+    # the verification is checking the route(without subnet) in the show route protocol local.
+    - name: "SYS >> Verify VRRP IPv6 present entries are present"
+      assert:
+        that:
+          - "item.interface in VRRP_TERSE.stdout[0]"
+        quiet: true
+        msg: |-
+          Interface {{ item.interface }} for VRRP IPv6 {{ item.vrrp_ipv6 }} not found when state was 'present'
+      when: "item.state == 'present' and item.vrrp_ipv6 is defined"
+      loop: "{{ interfaces }}"
+      loop_control:
+        label: >-
+          Present? {{ item.interface , item.vrrp_ipv6 }}:
+
+
+
+
+    # Entries for VRRP IPV4 that are supposed to be absent, per the state selector,
+    # must be absent at this point. If they are not, the task fails.
+    # the verification is checking the route(without subnet) in the show route protocol local.
+    - name: "SYS >> Verify VRRP IPv4 absent entries are absent"
+      assert:
+        that:
+          - "not item.interface in VRRP_TERSE.stdout[0]"
+        quiet: true
+        msg: |-
+          Interface {{ item.interface }} VRRP IP {{ item.vrrp_ipv4 }}  found when state was 'absent'
+      when: "item.state == 'absent' and item.vrrp_ipv4 is defined"
+      loop: "{{ interfaces }}"
+      loop_control:
+        label: >-
+          Absent? {{ item.interface , item.vrrp_ipv4 }}:
+
+    # Entries for VRRP IPV6 that are supposed to be absent, per the state selector,
+    # must be absent at this point. If they are not, the task fails.
+    # the verification is checking the route(without subnet) in the show route protocol local.
+    - name: "SYS >> Verify VRRP IPv6 absent entries are absent"
+      assert:
+        that:
+          - "not item.interface in VRRP_TERSE.stdout[0]"
+        quiet: true
+        msg: |-
+          Interface {{ item.interface }} VRRP IPv6 {{ item.vrrp_ipv6 }}  found when state was 'absent'
+      when: "item.state == 'absent' and item.vrrp_ipv6 is defined"
+      loop: "{{ interfaces }}"
+      loop_control:
+        label: >-
+          Absent? {{ item.interface , item.vrrp_ipv6 }}:
+
+
+  delegate_to: "localhost"

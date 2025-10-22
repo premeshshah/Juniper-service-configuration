@@ -1,0 +1,210 @@
+! BEGIN 10.49.163.24 @ 20200921T180538
+! Updates:
+
+[edit routing-instances Gi protocols bgp]
+       group Gi_bgp { ... }
++      group test {
++          type external;
++          multihop {
++              ttl 10;
++          }
++          local-address 10.247.255.233;
++          import Import-Gy-Routes-from-L3VPN;
++          family inet {
++              unicast;
++          }
++          family inet6 {
++              unicast;
++          }
++          export Export-Gy-Routes-to-L3VPN;
++          peer-as 65512;
++          local-as 64710 loops 2 private no-prepend-global-as;
++          neighbor 10.247.255.237 {
++              description DESCRIPTION_TEST;
++              disable-4byte-as;
++          }
++      }
++      group test6 {
++          type external;
++          multihop {
++              ttl 10;
++          }
++          local-address 2405:6e00:9fe:4000::1;
++          import Import-Gy-Routes-from-L3VPN;
++          family inet6 {
++              unicast;
++          }
++          export Export-Gy-Routes-to-L3VPN;
++          peer-as 65512;
++          local-as 64710 loops 2 private no-prepend-global-as;
++          neighbor 2405:6e00:9fe:4000::2 {
++              description DESCRIPTION_TEST;
++              disable-4byte-as;
++          }
++      }
+[edit routing-instances sig routing-options]
++     rib sig.inet6.0 {
++         static {
++             route 2405:6e00:9fe:1000::1/128 {
++                 next-hop [ 2405:6e00:9fe:4000::2 405:6e00:9fe:4002::2 ];
++                 bfd-liveness-detection {
++                     minimum-interval 300;
++                     multiplier 3;
++                 }
++             }
++         }
++     }
+[edit routing-instances sig routing-options static]
+       route 10.80.0.0/24 { ... }
++      route 10.252.150.70/32 {
++          next-hop 10.252.150.36;
++          bfd-liveness-detection {
++              minimum-interval 300;
++              multiplier 3;
++          }
++      }
+[edit routing-instances sig]
++    protocols {
++        ospf {
++            area 0.0.0.1 {
++                stub default-metric 1 no-summaries;
++                interface ae50.1001 {
++                    interface-type p2p;
++                    authentication {
++                        md5 1 key "$9$6PiH/pBIRSeMXhS4ZjqQzhSrlK8"; ## SECRET-DATA
++                    }
++                    bfd-liveness-detection {
++                        minimum-interval 2000;
++                        multiplier 3;
++                    }
++                }
++            }
++            domain-id 0.0.0.0;
++            export Export-Gy-Routes-to-L3VPN;
++            import Import-Gy-Routes-from-L3VPN;
++            reference-bandwidth 100g;
++        }
++        ospf3 {
++            area 0.0.0.1 {
++                stub default-metric 1 no-summaries;
++                interface ae50.1001 {
++                    interface-type p2p;
++                    bfd-liveness-detection {
++                        minimum-interval 2000;
++                        multiplier 3;
++                    }
++                }
++            }
++            domain-id 0.0.0.0;
++            export Export-Gy-Routes-to-L3VPN;
++            import Import-Gy-Routes-from-L3VPN;
++            reference-bandwidth 100g;
++        }
++    }
+!
+!ROLLBACK
+!
+!Use Load patch terminal and paste below:
+
+[edit routing-instances Gi protocols bgp]
+       group Gi_bgp { ... }
+-      group test {
+-          type external;
+-          multihop {
+-              ttl 10;
+-          }
+-          local-address 10.247.255.233;
+-          import Import-Gy-Routes-from-L3VPN;
+-          family inet {
+-              unicast;
+-          }
+-          family inet6 {
+-              unicast;
+-          }
+-          export Export-Gy-Routes-to-L3VPN;
+-          peer-as 65512;
+-          local-as 64710 loops 2 private no-prepend-global-as;
+-          neighbor 10.247.255.237 {
+-              description DESCRIPTION_TEST;
+-              disable-4byte-as;
+-          }
+-      }
+-      group test6 {
+-          type external;
+-          multihop {
+-              ttl 10;
+-          }
+-          local-address 2405:6e00:9fe:4000::1;
+-          import Import-Gy-Routes-from-L3VPN;
+-          family inet6 {
+-              unicast;
+-          }
+-          export Export-Gy-Routes-to-L3VPN;
+-          peer-as 65512;
+-          local-as 64710 loops 2 private no-prepend-global-as;
+-          neighbor 2405:6e00:9fe:4000::2 {
+-              description DESCRIPTION_TEST;
+-              disable-4byte-as;
+-          }
+-      }
+[edit routing-instances sig routing-options]
+-     rib sig.inet6.0 {
+-         static {
+-             route 2405:6e00:9fe:1000::1/128 {
+-                 next-hop [ 2405:6e00:9fe:4000::2 405:6e00:9fe:4002::2 ];
+-                 bfd-liveness-detection {
+-                     minimum-interval 300;
+-                     multiplier 3;
+-                 }
+-             }
+-         }
+-     }
+[edit routing-instances sig routing-options static]
+       route 10.80.0.0/24 { ... }
+-      route 10.252.150.70/32 {
+-          next-hop 10.252.150.36;
+-          bfd-liveness-detection {
+-              minimum-interval 300;
+-              multiplier 3;
+-          }
+-      }
+[edit routing-instances sig]
+-    protocols {
+-        ospf {
+-            area 0.0.0.1 {
+-                stub default-metric 1 no-summaries;
+-                interface ae50.1001 {
+-                    interface-type p2p;
+-                    authentication {
+-                        md5 1 key "$9$6PiH/pBIRSeMXhS4ZjqQzhSrlK8"; ## SECRET-DATA
+-                    }
+-                    bfd-liveness-detection {
+-                        minimum-interval 2000;
+-                        multiplier 3;
+-                    }
+-                }
+-            }
+-            domain-id 0.0.0.0;
+-            export Export-Gy-Routes-to-L3VPN;
+-            import Import-Gy-Routes-from-L3VPN;
+-            reference-bandwidth 100g;
+-        }
+-        ospf3 {
+-            area 0.0.0.1 {
+-                stub default-metric 1 no-summaries;
+-                interface ae50.1001 {
+-                    interface-type p2p;
+-                    bfd-liveness-detection {
+-                        minimum-interval 2000;
+-                        multiplier 3;
+-                    }
+-                }
+-            }
+-            domain-id 0.0.0.0;
+-            export Export-Gy-Routes-to-L3VPN;
+-            import Import-Gy-Routes-from-L3VPN;
+-            reference-bandwidth 100g;
+-        }
+-    }
+!
+! END   10.49.163.24 @ 20200921T180538

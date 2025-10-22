@@ -1,0 +1,130 @@
+! BEGIN 10.49.163.24 @ 20200921T180538
+! Updates:
+
+[edit policy-options]
++   prefix-list EXPORT_Ga_To_DCIN {
++       10.247.131.84/32;
++       10.247.131.87/32;
++   }
++   prefix-list IMPORT_DCIN_To_Ga {
++       10.37.0.0/16;
++       10.39.0.0/16;
++   }
+[edit policy-options]
++   policy-statement Export-Gy-Routes-to-L3VPN {
++       term DCIN {
++           from {
++               protocol [ direct ospf static ];
++               prefix-list EXPORT_Ga_To_DCIN;
++           }
++           then {
++               community add To-DCIN-target;
++               community add VRFTARGET-Gy-Routes;
++               accept;
++           }
++       }
++       term Reject {
++           then reject;
++       }
++   }
++   policy-statement Import-Gy-Routes-from-L3VPN {
++       term bgp-1 {
++           from {
++               protocol bgp;
++               community From-DCIN-target;
++           }
++           then {
++               local-preference 300;
++               accept;
++           }
++       }
++       term DCIN {
++           from {
++               protocol bgp;
++               community From-DCIN-target;
++               prefix-list IMPORT_DCIN_To_Ga;
++           }
++           then accept;
++       }
++       term Reject {
++           then reject;
++       }
++   }
+[edit policy-options]
++   community From-DCIN-target members target:18291:5755;
++   community To-DCIN-target members target:18291:5756;
++   community VRFTARGET-Gy-Routes members target:18291:110;
+[edit routing-instances]
++   Ga_test {
++       instance-type vrf;
++       vrf-import Import-Gy-Routes-from-L3VPN;
++       vrf-export Export-Gy-Routes-to-L3VPN;
++       vrf-table-label;
++   }
+!
+!ROLLBACK
+!
+!Use Load patch terminal and paste below:
+
+[edit policy-options]
+-   prefix-list EXPORT_Ga_To_DCIN {
+-       10.247.131.84/32;
+-       10.247.131.87/32;
+-   }
+-   prefix-list IMPORT_DCIN_To_Ga {
+-       10.37.0.0/16;
+-       10.39.0.0/16;
+-   }
+[edit policy-options]
+-   policy-statement Export-Gy-Routes-to-L3VPN {
+-       term DCIN {
+-           from {
+-               protocol [ direct ospf static ];
+-               prefix-list EXPORT_Ga_To_DCIN;
+-           }
+-           then {
+-               community add To-DCIN-target;
+-               community add VRFTARGET-Gy-Routes;
+-               accept;
+-           }
+-       }
+-       term Reject {
+-           then reject;
+-       }
+-   }
+-   policy-statement Import-Gy-Routes-from-L3VPN {
+-       term bgp-1 {
+-           from {
+-               protocol bgp;
+-               community From-DCIN-target;
+-           }
+-           then {
+-               local-preference 300;
+-               accept;
+-           }
+-       }
+-       term DCIN {
+-           from {
+-               protocol bgp;
+-               community From-DCIN-target;
+-               prefix-list IMPORT_DCIN_To_Ga;
+-           }
+-           then accept;
+-       }
+-       term Reject {
+-           then reject;
+-       }
+-   }
+[edit policy-options]
+-   community From-DCIN-target members target:18291:5755;
+-   community To-DCIN-target members target:18291:5756;
+-   community VRFTARGET-Gy-Routes members target:18291:110;
+[edit routing-instances]
+-   Ga_test {
+-       instance-type vrf;
+-       vrf-import Import-Gy-Routes-from-L3VPN;
+-       vrf-export Export-Gy-Routes-to-L3VPN;
+-       vrf-table-label;
+-   }
+!
+! END   10.49.163.24 @ 20200921T180538

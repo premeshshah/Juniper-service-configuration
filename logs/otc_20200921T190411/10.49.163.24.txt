@@ -1,0 +1,31 @@
+! BEGIN 10.49.163.24 @ 20200921T190411
+! Updates:
+
+[edit interfaces ae50]
++    unit 1412 {
++        description "dsdsmgt-vpod atlas nbi";
++        vlan-id 1412;
++        family inet {
++            address 100.59.16.27/29;
++        }
++    }
+[edit routing-instances VRF-INTERNET-NN]
++    interface ae50.1412;
+!
+!ROLLBACK
+!
+!Use Load patch terminal and paste below:
+
+[edit interfaces ae50]
+-    unit 1412 {
+-        description "dsdsmgt-vpod atlas nbi";
+-        vlan-id 1412;
+-        family inet {
+-            address 100.59.16.27/29;
+-        }
+-    }
+[edit routing-instances VRF-INTERNET-NN]
+-    interface ae50.1412;
+
+
+! END   10.49.163.24 @ 20200921T190411

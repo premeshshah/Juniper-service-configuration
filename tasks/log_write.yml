@@ -1,0 +1,38 @@
+---
+- name: "BLOCK >> Log changes to disk"
+  block:
+    # Based on the LOG_PATH variable, create the per-run log directory
+    # Next, the updates are templated through the 'otclog' template for
+    # longer term storage and reference for troubleshooting.
+    - name: "LOG >> Print updates written to device to log file"
+      listen: "updates exist"
+      template:
+        src: "templates/otclog.j2"
+        dest: "{{ LOG_PATH }}{{ inventory_hostname }}.txt"
+        newline_sequence: '\r\n'
+- name: "BLOCK >> Log VRF changes to disk"
+  block:
+    # Based on the LOG_PATH variable, create the per-run log directory
+    # Next, the updates are templated through the 'otclog' template for
+    # longer term storage and reference for troubleshooting.
+    - name: "LOG >> Print VRF updates written to device to log file"
+      listen: "vrf updates exist"
+      template:
+        src: "templates/otclog_vrf.j2"
+        dest: "{{ LOG_PATH }}{{ inventory_hostname }}_vrf.txt"
+        newline_sequence: '\r\n'
+
+- name: "BLOCK >> Log PROTOCOLS changes to disk"
+  block:
+    # Based on the LOG_PATH variable, create the per-run log directory
+    # Next, the updates are templated through the 'otclog' template for
+    # longer term storage and reference for troubleshooting.
+    - name: "LOG >> Print PROTOCOLS updates written to device to log file"
+      listen: "vrf updates exist"
+      template:
+        src: "templates/otclog_protocol.j2"
+        dest: "{{ LOG_PATH }}{{ inventory_hostname }}_protocol.txt"
+        newline_sequence: '\r\n'
+
+  delegate_to: "localhost"
+...

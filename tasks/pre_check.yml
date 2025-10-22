@@ -1,0 +1,94 @@
+
+---
+- name: "BLOCK >> Perform variable pre-checking"
+  block:
+    # Perform some preliminary error checking on the interfaces list to
+    # ensure it is defined and is a list. Perform similar checks on
+    # the vrf string.
+    - name: "SYS >> Assert 'interfaces' var is defined"
+      assert:
+        that:
+          - "interfaces is defined"
+        quiet: true
+        msg: "'interfaces'  must be defined per host"
+
+
+    # Each interface entry must have a valid description (a non-empty string), a state
+    # value of either present or absent, and a valid VRF name
+    - name: "SYS >> Assert interface, description, and VRF are valid"
+      assert:
+        that:
+          - "item.description"
+          - "item.state == 'present' or item.state == 'absent'"
+          - "item.vrf"
+          - "'.' in item.interface"
+        quiet: true
+        msg: |-
+          Description must be a non-empty string; saw {{ item.description }}
+          state must be 'present' or 'absent'; saw {{ item.state }}
+          VRF must be present; saw {{ item.vrf }}
+          Interface should have unit number defined with '.' notation; saw {{ item.interface }}
+
+      loop: "{{ interfaces }}"
+      loop_control:
+        label: >-
+          Interface Entry {{ item.interface}}:
+
+    - name: "SYS >> Assert IPv4 entries are valid"
+      assert:
+        that:
+          - "item.ipv4 | ipv4 == item.ipv4"
+          - "'/' in item.ipv4"
+        quiet: true
+        msg: |-
+          ip address must be IPv4 address; saw {{ item.ipv4 }}
+      when: "item.ipv4 is defined"
+      loop: "{{ interfaces }}"
+      loop_control:
+        label: >-
+          Interface Entry {{ item.interface}}:
+
+    - name: "SYS >> Assert IPv6 entries are valid"
+      assert:
+        that:
+          - "item.ipv6 | ipv6 == item.ipv6"
+          - "'/' in item.ipv6"
+        quiet: true
+        msg: |-
+          ip address must be IPv6 address; saw {{ item.ipv6 }}
+      when: "item.ipv6 is defined"
+      loop: "{{ interfaces }}"
+      loop_control:
+        label: >-
+          Interface Entry {{ item.interface}}:
+
+    - name: "SYS >> Assert VRRP IP is valid"
+      assert:
+        that:
+          - "item.vrrp_ipv4 | ipv4 == item.vrrp_ipv4"
+          - "not '/' in item.vrrp_ipv4"
+        quiet: true
+        msg: |-
+          VRRP ip address must be IPv4 address; saw {{ item.vrrp_ipv4 }}
+      when: "item.vrrp_ipv4 is defined"
+      loop: "{{ interfaces }}"
+      loop_control:
+        label: >-
+          Interface Entry {{ item.interface}}:
+
+    - name: "SYS >> Assert VRRPv6 IP is valid"
+      assert:
+        that:
+          - "item.vrrp_ipv6 | ipv6 == item.vrrp_ipv6"
+          - "not '/' in item.vrrp_ipv6"
+        quiet: true
+        msg: |-
+          VRRP ip address must be IPv6 address; saw {{ item.vrrp_ipv6 }}
+      when: "item.vrrp_ipv6 is defined"
+      loop: "{{ interfaces }}"
+      loop_control:
+        label: >-
+          Interface Entry {{ item.interface}}:
+
+
+  delegate_to: "localhost"

@@ -1,0 +1,144 @@
+---
+# Ask the router what interfaces statements are already configured and store them
+# in a list of current interfaces.
+- name: "JUNOS >> Get current configured Aggregated interfaces"
+  junos_command:
+    commands: "show interfaces terse | match ae | except -->"
+  register: "CUR_INTERFACE"
+
+# Ask the router what interfaces statements are already configured within VRF 
+# and store them in a list of VRF interfaces.
+- name: "JUNOS >> Get current configured interfaces inside VRF"
+  junos_command:
+    commands: "show configuration"
+    display: set
+  register: "VRF_INTERFACE"
+
+# Print the output of the current interfaces for debugging, but it will be
+# ugly and hard to read. This CUR_INTERFACE variable is never used
+# outside of this task file.
+- name: "DEBUG >> Print current INTERFACES"
+  debug:
+    msg: "{{ CUR_INTERFACE.stdout[0] }}"
+    verbosity: 1
+
+# Print the output of the VRF interfaces for debugging, but it will be
+# ugly and hard to read. This VRF_INTERFACE variable is never used
+# outside of this task file.
+- name: "DEBUG >> Print current VRF INTERFACES"
+  debug:
+    msg: "{{ VRF_INTERFACE.stdout[0] }}"
+    verbosity: 1
+
+
+# This will highlight the major interface if the Major interface is already not configured.
+- name: "SYS >> Assert Unique major interface is already configured."
+  assert:
+    that:
+      - " item.interface.split('.')[0] in CUR_INTERFACE.stdout[0]"
+    quiet: true
+    msg: |-
+      Major Interface not exist on router, please add Major interface and flexible VLAN tagging.; saw {{item.interface.split('.')[0] }}
+  when: item.state == 'present'
+  loop: "{{ interfaces }}"
+  loop_control:
+    label: >-
+      Interface Entry {{ item.interface}}:
+
+
+# Highlight any interface which is has state active but already 
+# exist in router.
+- name: "SYS >> Assert interface is already not configured."
+  assert:
+    that:
+      - "not item.interface in CUR_INTERFACE.stdout[0]"
+    quiet: true
+    msg: |-
+      Interface already exist on router, please use absent to delete and then re-add.; saw {{ item.interface }}
+  when: "exist_alert and item.state == 'present'"
+  loop: "{{ interfaces }}"
+  loop_control:
+    label: >-
+      Interface Entry {{ item.interface}}:
+
+
+ # Highlight any interface which is has state absent 
+ # but does not exist in router.
+- name: "SYS >> Assert interface which needs to be deleted is not configured under interface."
+  assert:
+    that:
+      - "item.interface in CUR_INTERFACE.stdout[0]"
+    quiet: true
+    msg: |-
+      Interface does not exist on router, please use present to add and then re-delete.; saw {{ item.interface }}
+  when: "exist_alert and item.state == 'absent'"
+  loop: "{{ interfaces }}"
+  loop_control:
+    label: >-
+      Interface Entry {{ item.interface}}:
+
+ # Highlight any interface which is has state absent 
+ # but does not exist within VRF in router.
+- name: "SYS >> Assert interface which needs to be deleted is already not configured within VRF."
+  assert:
+    that:
+      - "'set routing-instances '+item.vrf+' interface '+item.interface in VRF_INTERFACE.stdout[0]"
+    quiet: true
+    msg: |-
+      Interface does not exist in VRF on router, please use present to add and then re-delete.; saw {{ item.interface  }} {{ item.vrf }}
+  when: item.state == 'absent'
+  loop: "{{ interfaces }}"
+  loop_control:
+    label: >-
+      Interface Entry {{ item.interface}}:
+
+
+# This will generate Interface config on the file.
+- name: "JUNOS >> Generating configurations"
+  template:
+    src: "../templates/interface.j2"
+    dest: "{{ LOG_PATH }}{{inventory_hostname}}_interface.conf"
+
+
+# This will configure Interfaces to the router.
+#
+# Notify the "updates exist" handlers when changes occur.
+- name: "JUNOS >> Merging configurations on router"
+  juniper_junos_config:
+    provider:
+      host: "{{ ansible_host }}"
+      timeout: 120
+    load: merge
+    src: "{{ LOG_PATH }}{{inventory_hostname}}_interface.conf"
+    check_commit: yes
+    comment: Config through Ansible Playbook by user {{ ansible_user }} for CRQ {{ CRQ }}. 
+  register: "OTC_CONFIG"
+  changed_when: "OTC_CONFIG.diff_lines is defined"
+  notify: "updates exist"
+
+# Print the Config for DEBUG purpose only.
+- name: "print OTC_CONFIG"
+  debug:
+    msg: "{{ OTC_CONFIG}}"
+    verbosity: 1
+
+# Pause for 5 seconds to allow Router to add routes in routing table.
+- pause:
+    seconds: 5
+
+# Get the Interface terse to determine if the configuration was successful and
+# the router installed state entries appropriately. Relying only on the
+# configuration is not wise, so this extra verification ensures quality.
+# This INTERFACE_TERSE variable is used extensively in the main playbook for
+# validation checking with locally available routes.
+- name: "JUNOS >> Get Show route protocol local detail"
+  junos_command:
+    commands: "show route protocol local"
+  register: "INTERFACE_TERSE"
+
+- name: "JUNOS >> Get Show vrrp detail"
+  junos_command:
+    commands: "show vrrp"
+  register: "VRRP_TERSE"
+
+...
